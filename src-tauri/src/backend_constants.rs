@@ -130,6 +130,12 @@ pub const CLAUDE_CODE_PERMISSION_COMMAND_TAB_WIDTH: usize = 4;
 /// What other tools want ("Search the web for …") is cut to this many characters; the alert
 /// shows it on one line anyway.
 pub const CLAUDE_CODE_PERMISSION_ACTION_MAX_CHARACTERS: usize = 120;
+/// "Always allow" is offered only when the alert can name every rule it saves: at most this many
+/// rules (Claude Code suggests up to 5 for a compound command; 3 rows keep the alert's height
+/// inside the open pill's maximum).
+pub const CLAUDE_CODE_ALWAYS_ALLOW_MAX_SHOWN_RULE_COUNT: usize = 3;
+/// …and each rule's text at most this long, about two lines of the 560 px alert's scope row.
+pub const CLAUDE_CODE_ALWAYS_ALLOW_MAX_RULE_CHARACTERS: usize = 80;
 /// A file's path in the alert is shortened in the middle past this, so "Edit " plus the path
 /// fits the 380 px tile's one line and the line's own ellipsis never cuts off the file name.
 pub const CLAUDE_CODE_PERMISSION_FILE_PATH_MAX_CHARACTERS: usize = 40;

@@ -34,6 +34,10 @@ pub struct ClaudeCodeHookEvent {
     pub tool_name: Option<String>,
     #[serde(default)]
     pub tool_input: Option<serde_json::Value>,
+    /// On `PermissionRequest`: the permission updates Claude Code suggests (adding a rule,
+    /// changing the mode), the material "Always allow" picks from (verified from docs, 2026-11-26).
+    #[serde(default)]
+    pub permission_suggestions: Option<serde_json::Value>,
     /// The same id on a tool call's `PreToolUse` and on its `PostToolUse` / `PostToolUseFailure`
     /// (verified by testing, 2026-10-27), so a step's outcome finds its step.
     #[serde(default)]

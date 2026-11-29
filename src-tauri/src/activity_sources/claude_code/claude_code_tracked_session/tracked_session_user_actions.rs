@@ -39,7 +39,7 @@ impl TrackedSession {
             self.turn_steps.stop_running_steps();
         }
         self.show_status_without_tool(match permission_answer {
-            ClaudeCodePermissionAnswer::Allow => ClaudeCodeSessionStatus::Working,
+            ClaudeCodePermissionAnswer::Allow | ClaudeCodePermissionAnswer::AlwaysAllow => ClaudeCodeSessionStatus::Working,
             ClaudeCodePermissionAnswer::Deny => ClaudeCodeSessionStatus::Denied,
         });
         self.note_event(event_time, event_order);

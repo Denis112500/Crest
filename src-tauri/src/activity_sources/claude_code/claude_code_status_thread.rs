@@ -70,8 +70,10 @@ pub fn publish_claude_code_status(
                 }
             }
             Ok(ClaudeCodeStatusMessage::PermissionAnswered { request_id, permission_answer }) => {
-                let hook_reply_text = build_permission_hook_reply(permission_answer);
-                if let Some(answered_session_id) = permission_queue.answer_request(request_id, &hook_reply_text) {
+                let always_allow_offer = permission_queue.always_allow_offer_of_request(request_id);
+                let answered_session_id = build_permission_hook_reply(permission_answer, always_allow_offer)
+                    .and_then(|hook_reply_text| permission_queue.answer_request(request_id, &hook_reply_text));
+                if let Some(answered_session_id) = answered_session_id {
                     session_tracker.record_permission_answer(&answered_session_id, permission_answer, current_time);
                 }
             }

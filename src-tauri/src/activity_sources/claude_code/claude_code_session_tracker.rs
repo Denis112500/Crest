@@ -526,6 +526,7 @@ mod tests {
             project_folder_name: "crest".to_string(),
             request_description: ClaudeCodePermissionDescription::Action { action_text: "Edit notes.md".to_string() },
             other_waiting_request_count: 0,
+            always_allow_offer: None,
         }
     }
 

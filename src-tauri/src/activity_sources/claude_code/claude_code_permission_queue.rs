@@ -8,6 +8,7 @@ use std::time::{Duration, Instant};
 use serde::Serialize;
 use serde_json::Value;
 
+use crate::activity_sources::claude_code::claude_code_always_allow_offer::{find_always_allow_offer, ClaudeCodeAlwaysAllowOffer};
 use crate::activity_sources::claude_code::claude_code_hook_event::*;
 use crate::activity_sources::claude_code::claude_code_permission_description::{
     describe_permission_request, ClaudeCodePermissionDescription,
@@ -31,6 +32,8 @@ pub struct ClaudeCodePermissionAlert {
     pub request_description: ClaudeCodePermissionDescription,
     /// Requests behind this one, from any session ("+1 waiting").
     pub other_waiting_request_count: usize,
+    /// What "Always allow" would save; `None` hides the button.
+    pub always_allow_offer: Option<ClaudeCodeAlwaysAllowOffer>,
 }
 
 struct PendingPermissionRequest {
@@ -40,6 +43,7 @@ struct PendingPermissionRequest {
     tool_name: Option<String>,
     tool_input: Option<Value>,
     request_description: ClaudeCodePermissionDescription,
+    always_allow_offer: Option<ClaudeCodeAlwaysAllowOffer>,
     arrival_time: Instant,
     hook_reply: Box<dyn PendingHookReply>,
 }
@@ -66,23 +70,31 @@ impl ClaudeCodePermissionQueue {
         }
         let request_id = self.next_request_id;
         self.next_request_id += 1;
+        let request_description = describe_permission_request(
+            tool_name,
+            hook_event.tool_input.as_ref(),
+            &PermissionRequestFolders {
+                project_folder: hook_event.session_project_folder(),
+                home_folder: self.home_folder.as_deref(),
+            },
+        );
         self.pending_requests.push(PendingPermissionRequest {
             request_id,
             session_id: hook_event.session_id.clone(),
             project_folder_name: hook_event.session_project_folder().and_then(find_last_path_part).unwrap_or_default().to_string(),
             tool_name: hook_event.tool_name.clone(),
             tool_input: hook_event.tool_input.clone(),
-            request_description: describe_permission_request(
-                tool_name,
-                hook_event.tool_input.as_ref(),
-                &PermissionRequestFolders {
-                    project_folder: hook_event.session_project_folder(),
-                    home_folder: self.home_folder.as_deref(),
-                },
-            ),
+            always_allow_offer: find_offer_for_whole_request(hook_event, &request_description),
+            request_description,
             arrival_time,
             hook_reply,
         });
+    }
+
+    /// What "Always allow" saves for this request, while it waits.
+    pub fn always_allow_offer_of_request(&self, request_id: u64) -> Option<&ClaudeCodeAlwaysAllowOffer> {
+        let waiting_request = self.pending_requests.iter().find(|pending| pending.request_id == request_id)?;
+        waiting_request.always_allow_offer.as_ref()
     }
 
     /// The pill answered. Returns the request's session, or `None` when the request already left
@@ -137,6 +149,7 @@ impl ClaudeCodePermissionQueue {
             project_folder_name: oldest_request.project_folder_name.clone(),
             request_description: oldest_request.request_description.clone(),
             other_waiting_request_count: self.pending_requests.len() - 1,
+            always_allow_offer: oldest_request.always_allow_offer.clone(),
         })
     }
 
@@ -170,6 +183,20 @@ impl ClaudeCodePermissionQueue {
     }
 }
 
+/// A request the pill can't show in full can only be denied there, so it gets no offer either.
+fn find_offer_for_whole_request(
+    hook_event: &ClaudeCodeHookEvent,
+    request_description: &ClaudeCodePermissionDescription,
+) -> Option<ClaudeCodeAlwaysAllowOffer> {
+    let is_request_cut = match request_description {
+        ClaudeCodePermissionDescription::Command { is_command_cut, .. } => *is_command_cut,
+        ClaudeCodePermissionDescription::ToolCall { is_call_cut, .. } => *is_call_cut,
+        ClaudeCodePermissionDescription::Action { .. } => false,
+    };
+    let shown_command = hook_event.tool_input.as_ref().and_then(|input| input.get("command")).and_then(Value::as_str);
+    (!is_request_cut).then(|| find_always_allow_offer(hook_event.permission_suggestions.as_ref(), shown_command)).flatten()
+}
+
 /// Answered elsewhere or too old: the hook ends with nothing to say. A hook Claude Code already
 /// closed (after a deny there) just doesn't receive it.
 fn release_request(released_request: PendingPermissionRequest) {
@@ -183,6 +210,7 @@ mod tests {
     use serde_json::json;
 
     use super::*;
+    use crate::backend_constants::CLAUDE_CODE_PERMISSION_COMMAND_MAX_CHARACTERS;
 
     type SentReplies = Arc<Mutex<Vec<(String, String)>>>;
 
@@ -240,6 +268,29 @@ mod tests {
         );
         assert_eq!(permission_queue.sessions_waiting_for_an_answer(), ["a", "b"]);
         assert!(ClaudeCodePermissionQueue::default().describe_alert().is_none());
+    }
+
+    #[test]
+    fn always_allow_is_offered_only_for_a_request_shown_in_full() {
+        let rule_suggestion = json!([{
+            "type": "addRules", "rules": [{ "toolName": "Bash", "ruleContent": "npm test *" }],
+            "behavior": "allow", "destination": "localSettings"
+        }]);
+        let sent_replies = SentReplies::default();
+        let mut permission_queue = ClaudeCodePermissionQueue::default();
+        let too_long_command = "y".repeat(CLAUDE_CODE_PERMISSION_COMMAND_MAX_CHARACTERS + 1);
+        for command in ["npm test", too_long_command.as_str()] {
+            let mut request_event = hook_event("a", PERMISSION_REQUEST_HOOK_EVENT, command);
+            request_event.permission_suggestions = Some(rule_suggestion.clone());
+            let hook_reply = RecordedHookReply { request_label: command.to_string(), sent_replies: Arc::clone(&sent_replies) };
+            permission_queue.add_request(&request_event, Box::new(hook_reply), Instant::now());
+        }
+        let first_alert = permission_queue.describe_alert().unwrap();
+        assert!(first_alert.always_allow_offer.is_some());
+        assert_eq!(permission_queue.always_allow_offer_of_request(first_alert.request_id), first_alert.always_allow_offer.as_ref());
+        permission_queue.answer_request(first_alert.request_id, "allow");
+        assert_eq!(permission_queue.always_allow_offer_of_request(first_alert.request_id), None);
+        assert_eq!(permission_queue.describe_alert().unwrap().always_allow_offer, None);
     }
 
     #[test]
