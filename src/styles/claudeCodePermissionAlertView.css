@@ -106,6 +106,38 @@
   background: var(--claude-code-command-scrollbar-color);
 }
 
+/* The "Always allow" line and the buttons, closer together than the column's sections. */
+.claude-code-permission-answer-area {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--claude-code-always-allow-scope-gap);
+}
+
+/* Right-aligned above the buttons it explains. Wraps between words (a long rule anywhere); its
+   height comes from the row estimate, and a line cut off by it keeps "Always allow" disabled.
+   Normal letter spacing, as the row estimate's canvas measuring assumes. */
+.claude-code-always-allow-scope-line {
+  height: calc(var(--claude-code-always-allow-scope-rows) * var(--claude-code-always-allow-scope-line-height));
+  line-height: var(--claude-code-always-allow-scope-line-height);
+  overflow: hidden;
+  font-size: var(--claude-code-always-allow-scope-font-size);
+  letter-spacing: normal;
+  text-align: right;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.claude-code-always-allow-scope-words {
+  opacity: var(--pill-secondary-text-opacity);
+}
+
+.claude-code-always-allow-scope-rule {
+  font-family: var(--claude-code-command-font-family);
+  font-size: var(--claude-code-command-font-size);
+  color: var(--claude-code-needs-permission-color);
+}
+
 /* On the right, under the end of the command (design spec, Gauges): the eye reads the command
    first and arrives at the answers. */
 .claude-code-permission-buttons {
@@ -139,6 +171,13 @@
   background: var(--claude-code-permission-allow-background);
   box-shadow: var(--claude-code-permission-allow-glow);
   color: var(--pill-background-color);
+}
+
+/* Outlined in the request's gold, not filled: it answers this request like Allow but also
+   saves a rule, so it must not pass for Allow at a glance. */
+.claude-code-permission-button.is-always-allow {
+  box-shadow: inset 0 0 0 var(--claude-code-permission-deny-outline-width) var(--claude-code-permission-always-allow-outline-color);
+  color: var(--claude-code-needs-permission-color);
 }
 
 .claude-code-permission-button:hover:enabled {

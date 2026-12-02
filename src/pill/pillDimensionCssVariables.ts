@@ -1,6 +1,8 @@
 // Hands the sizes from frontendConstants.ts to the CSS, so both use the same numbers.
 
 import {
+  CLAUDE_CODE_ALWAYS_ALLOW_SCOPE_LINE_LOGICAL_HEIGHT,
+  CLAUDE_CODE_ALWAYS_ALLOW_SCOPE_LOGICAL_GAP,
   CLAUDE_CODE_EXPANDED_HEADER_LOGICAL_HEIGHT,
   CLAUDE_CODE_EXPANDED_LOGICAL_PADDING,
   CLAUDE_CODE_EXPANDED_SECTION_LOGICAL_GAP,
@@ -72,4 +74,9 @@ export function applyPillDimensionCssVariables(): void {
     `${CLAUDE_CODE_PERMISSION_COMMAND_SCROLLBAR_LOGICAL_WIDTH}px`,
   );
   rootStyle.setProperty("--claude-code-permission-button-height", `${CLAUDE_CODE_PERMISSION_BUTTON_LOGICAL_HEIGHT}px`);
+  rootStyle.setProperty(
+    "--claude-code-always-allow-scope-line-height",
+    `${CLAUDE_CODE_ALWAYS_ALLOW_SCOPE_LINE_LOGICAL_HEIGHT}px`,
+  );
+  rootStyle.setProperty("--claude-code-always-allow-scope-gap", `${CLAUDE_CODE_ALWAYS_ALLOW_SCOPE_LOGICAL_GAP}px`);
 }

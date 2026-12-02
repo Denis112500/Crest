@@ -209,6 +209,9 @@
   --claude-code-permission-new-request-highlight: rgba(255, 217, 138, 0.35);
   --claude-code-permission-new-request-highlight-duration: 700ms;
   --claude-code-permission-note-font-size: 12px;
+  /* "Always allow" (CC.5): gold, the request's colour, outlined like Deny; its line is small. */
+  --claude-code-permission-always-allow-outline-color: rgba(255, 217, 138, 0.55);
+  --claude-code-always-allow-scope-font-size: 12px;
 
   /* Control buttons (smaller in the shallow Gauges tile) */
   --control-button-size: 30px;

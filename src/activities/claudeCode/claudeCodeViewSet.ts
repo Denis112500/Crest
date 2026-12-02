@@ -1,6 +1,5 @@
 import { CLAUDE_CODE_PERMISSION_ALERT_LOGICAL_WIDTH, PILL_DASHBOARD_TILE_LOGICAL_WIDTH } from "../../frontendConstants";
 import type { ActivityViewSet } from "../activityViewSet";
-import { calculateClaudeCodePermissionAlertHeight } from "./calculateClaudeCodePermissionAlertHeight";
 import { createClaudeCodePermissionAlertView } from "./claudeCodePermissionAlertView";
 import type { ClaudeCodeStatusPayload } from "./claudeCodeStatusTypes";
 import { createCompactClaudeCodeView } from "./compactClaudeCodeView";
@@ -34,9 +33,8 @@ export function createClaudeCodeViewSet(): ActivityViewSet {
       companionClaudeCodeView.showClaudeCodeStatus(claudeCodeStatus);
       const permissionAlert = claudeCodeStatus.permissionAlert;
       if (permissionAlert) {
-        const requestRowCount = permissionAlertView.showPermissionAlert(permissionAlert);
+        permissionAlertLogicalHeight = permissionAlertView.showPermissionAlert(permissionAlert);
         showInExpandedSlot(expandedSlotElement, permissionAlertView.alertViewElement);
-        permissionAlertLogicalHeight = calculateClaudeCodePermissionAlertHeight(requestRowCount);
         isPermissionAlertShown = true;
         return;
       }

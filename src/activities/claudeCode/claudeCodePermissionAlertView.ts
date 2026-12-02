@@ -1,6 +1,8 @@
 import "../../styles/claudeCodePermissionAlertView.css";
 
 import { createSvgIconElement } from "../createSvgIconElement";
+import { calculateClaudeCodePermissionAlertHeight } from "./calculateClaudeCodePermissionAlertHeight";
+import { createClaudeCodeAlwaysAllowScopeLine } from "./claudeCodeAlwaysAllowScopeLine";
 import { createClaudeCodePermissionAnswerButtons } from "./claudeCodePermissionAnswerButtons";
 import { createClaudeCodePermissionCommandBox } from "./claudeCodePermissionCommandBox";
 import { CLAUDE_CODE_PRODUCT_NAME } from "./claudeCodeProductName";
@@ -12,16 +14,16 @@ const NEW_REQUEST_HIGHLIGHT_CLASS = "is-new-request";
 
 export interface ClaudeCodePermissionAlertView {
   alertViewElement: HTMLElement;
-  /** Returns how many rows the request takes, for the open pill's height. */
+  /** Returns the alert's logical height, for the open pill. */
   showPermissionAlert(permissionAlert: ClaudeCodePermissionAlert): number;
   /** The alert ended: its next request is a fresh start, not one that moved up. */
   forgetShownRequest(): void;
-  /** Disables Allow / Deny for a moment; called whenever the alert becomes visible. */
+  /** Disables the answers for a moment; called whenever the alert becomes visible. */
   armButtonsAfterDelay(): void;
 }
 
 // The open pill while Claude Code asks for permission: which session, what it wants to run or
-// change, and Allow / Deny. A click is an action for the Rust source with the request's id; the
+// change, what "Always allow" would save, and the answers. A click is an action for the Rust source with the request's id; the
 // alert goes away through the next arrangement update, whichever side answered first.
 export function createClaudeCodePermissionAlertView(): ClaudeCodePermissionAlertView {
   const alertViewElement = document.createElement("div");
@@ -47,10 +49,16 @@ export function createClaudeCodePermissionAlertView(): ClaudeCodePermissionAlert
   actionLineElement.className = "claude-code-permission-action-line";
   let isCommandBoxShown = false;
   const commandBox = createClaudeCodePermissionCommandBox(() => answerButtons.refreshButtons());
+  const alwaysAllowScopeLine = createClaudeCodeAlwaysAllowScopeLine();
   const answerButtons = createClaudeCodePermissionAnswerButtons(
     () => !isCommandBoxShown || commandBox.hasWholeCommandBeenSeen(),
+    () => alwaysAllowScopeLine.isWholeScopeLineShown(),
   );
-  alertViewElement.append(headerElement, descriptionElement, answerButtons.buttonRowElement);
+  // The line sits closer to the buttons than the column's gap: it explains one of them.
+  const answerAreaElement = document.createElement("div");
+  answerAreaElement.className = "claude-code-permission-answer-area";
+  answerAreaElement.append(alwaysAllowScopeLine.scopeLineElement, answerButtons.buttonRowElement);
+  alertViewElement.append(headerElement, descriptionElement, answerAreaElement);
 
   // Returns the request's row count. A connected tool's call goes in the command box too: it must
   // be read to the end before Allow, like a command.
@@ -70,7 +78,7 @@ export function createClaudeCodePermissionAlertView(): ClaudeCodePermissionAlert
   };
 
   let shownRequestId: number | null = null;
-  let shownRowCount = 1;
+  let shownAlertLogicalHeight = 0;
   return {
     alertViewElement,
     armButtonsAfterDelay: answerButtons.armAfterDelay,
@@ -85,20 +93,22 @@ export function createClaudeCodePermissionAlertView(): ClaudeCodePermissionAlert
       // scroll position alone. A new request gets a fresh pause before clicks count, and a flash
       // when it moved up behind one just answered.
       if (permissionAlert.requestId === shownRequestId) {
-        return shownRowCount;
+        return shownAlertLogicalHeight;
       }
       const didRequestMoveUp = shownRequestId !== null;
       shownRequestId = permissionAlert.requestId;
       const requestDescription = permissionAlert.requestDescription;
-      shownRowCount = showRequestDescription(requestDescription);
-      answerButtons.prepareForRequest(permissionAlert.requestId, isRequestCut(requestDescription));
+      const requestRowCount = showRequestDescription(requestDescription);
+      const scopeLineRowCount = alwaysAllowScopeLine.showAlwaysAllowOffer(permissionAlert.alwaysAllowOffer);
+      shownAlertLogicalHeight = calculateClaudeCodePermissionAlertHeight(requestRowCount, scopeLineRowCount);
+      answerButtons.prepareForRequest(permissionAlert.requestId, isRequestCut(requestDescription), scopeLineRowCount > 0);
       if (didRequestMoveUp) {
         descriptionElement.classList.remove(NEW_REQUEST_HIGHLIGHT_CLASS);
         // Next frame, so the class change restarts the animation if one is still running.
         window.requestAnimationFrame(() => descriptionElement.classList.add(NEW_REQUEST_HIGHLIGHT_CLASS));
       }
       answerButtons.armAfterDelay();
-      return shownRowCount;
+      return shownAlertLogicalHeight;
     },
   };
 }

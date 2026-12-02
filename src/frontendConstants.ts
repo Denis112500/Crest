@@ -52,7 +52,8 @@ export const CLAUDE_CODE_UNLISTED_SESSIONS_LOGICAL_HEIGHT = 16;
 
 // The permission alert: the same padding, header and gaps as above, then the request in a box
 // with this inner padding (a command wraps and shows up to 3 rows, scrolling past that), then
-// the Allow / Deny row. 3 rows = 180, inside PILL_EXPANDED_MAX_LOGICAL_HEIGHT
+// the "Always allow" line when there is one, then the buttons. 3 rows = 180, and 218 with a
+// 2-row "Always allow" line, inside PILL_EXPANDED_MAX_LOGICAL_HEIGHT
 // (calculateClaudeCodePermissionAlertHeight.ts adds it up).
 export const CLAUDE_CODE_PERMISSION_DESCRIPTION_LINE_LOGICAL_HEIGHT = 18;
 export const CLAUDE_CODE_PERMISSION_DESCRIPTION_LOGICAL_PADDING = 6;
@@ -67,6 +68,17 @@ export const CLAUDE_CODE_COMMAND_FALLBACK_CHARACTER_LOGICAL_WIDTH = 6;
 // At some display scales a box scrolled to the end stops a fraction of a pixel short of it.
 export const CLAUDE_CODE_COMMAND_SCROLL_END_LOGICAL_TOLERANCE = 1;
 export const CLAUDE_CODE_PERMISSION_BUTTON_LOGICAL_HEIGHT = 32;
+// The line naming what "Always allow" saves sits close above the buttons it explains. More than
+// 2 rows won't fit the open pill's height; such an offer shows no "Always allow" at all, since a
+// rule that can't be read whole must not be saved from here.
+export const CLAUDE_CODE_ALWAYS_ALLOW_SCOPE_LINE_LOGICAL_HEIGHT = 16;
+export const CLAUDE_CODE_ALWAYS_ALLOW_SCOPE_MAX_ROWS = 2;
+export const CLAUDE_CODE_ALWAYS_ALLOW_SCOPE_LOGICAL_GAP = 6;
+// A pixel of rounding at some display scales must not count as a cut-off line.
+export const CLAUDE_CODE_ALWAYS_ALLOW_SCOPE_LAYOUT_LOGICAL_TOLERANCE = 1;
+// The row estimate lays the words out on a row this much narrower than the real one, so small
+// differences between canvas and page text measuring make it err high, not cut the line.
+export const CLAUDE_CODE_ALWAYS_ALLOW_SCOPE_ESTIMATE_LOGICAL_MARGIN = 8;
 // Allow / Deny ignore clicks this long after the alert becomes visible, so a click meant for
 // whatever was under the pointer can't land on them (decided 2026-10-10).
 export const CLAUDE_CODE_PERMISSION_BUTTON_ARMING_DELAY_MILLISECONDS = 500;

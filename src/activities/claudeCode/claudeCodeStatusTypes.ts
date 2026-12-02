@@ -53,6 +53,23 @@ export type ClaudeCodePermissionDescription =
   | { descriptionKind: "toolCall"; callText: string; isCallCut: boolean }
   | { descriptionKind: "action"; actionText: string };
 
+/** Mirrors `ClaudeCodeAlwaysAllowRuleScope` in claude_code_always_allow_offer.rs: what one saved
+    rule covers. Texts have hidden characters made visible. */
+export type ClaudeCodeAlwaysAllowRuleScope =
+  | { scopeKind: "thisExactCommand" }
+  | { scopeKind: "exactCommand"; commandText: string }
+  | { scopeKind: "commandsStartingWith"; commandPrefix: string }
+  | { scopeKind: "commandsMatching"; commandPattern: string }
+  | { scopeKind: "everyCallOfTool"; toolName: string }
+  | { scopeKind: "otherRule"; ruleText: string };
+
+/** Mirrors `ClaudeCodeAlwaysAllowOffer`: the rules Claude Code itself suggested saving, and
+    where they live (the project's local settings, or only this session). */
+export interface ClaudeCodeAlwaysAllowOffer {
+  savedRuleScopes: ClaudeCodeAlwaysAllowRuleScope[];
+  ruleLifetime: "thisProject" | "thisSession";
+}
+
 export interface ClaudeCodePermissionAlert {
   /** Sent back with the click, so it can only answer this request. */
   requestId: number;
@@ -60,6 +77,9 @@ export interface ClaudeCodePermissionAlert {
   requestDescription: ClaudeCodePermissionDescription;
   /** Requests behind this one, from any session ("+1 waiting"). */
   otherWaitingRequestCount: number;
+  /** Null when Claude Code suggested no rule Crest passes on, or the request is cut: no
+      "Always allow" then. */
+  alwaysAllowOffer: ClaudeCodeAlwaysAllowOffer | null;
 }
 
 export interface ClaudeCodeStatusPayload {
