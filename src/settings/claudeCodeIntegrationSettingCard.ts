@@ -135,7 +135,7 @@ export async function fillClaudeCodeIntegrationSettingCard(integrationsCard: HTM
     ),
     createSettingRowElement(
       "Answer permission requests in the pill",
-      "Allow or Deny what Claude Code asks for, right in the pill. Claude Code's own question stays open; the first answer wins. Off: the pill only shows the status.",
+      "Allow, Always allow or Deny what Claude Code asks for, right in the pill. Claude Code's own question stays open; the first answer wins. Always allow saves the rule the pill names into Claude Code's own settings; remove it there with /permissions. Off: the pill only shows the status.",
       permissionAnsweringSwitch,
     ),
     switchChangePanel,
