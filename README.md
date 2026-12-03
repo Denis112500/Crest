@@ -188,11 +188,13 @@ Crest/
 │  │  │  ├─ claudeCodeSessionRowElement.ts  one session: status ring, project folder · title, what it's doing, the line on how its turn ended, × to dismiss it; a click unfolds it
 │  │  │  ├─ claudeCodeTurnStepsElement.ts  an unfolded row: the prompt's first line, then the turn's steps (ring, ✓, ✗, –), scrolling
 │  │  │  ├─ calculateClaudeCodeExpandedHeight.ts  the open view's height for its rows, summary lines and an unfolded row's steps
-│  │  │  ├─ claudeCodePermissionAlertView.ts  a permission request: session, command, MCP call or action, Allow / Deny
+│  │  │  ├─ claudeCodePermissionAlertView.ts  a permission request: session, command, MCP call or action, what Always allow saves, the answers
 │  │  │  ├─ claudeCodePermissionCommandBox.ts  the command, wrapped, 3 rows tall and scrolling; knows when all was seen
-│  │  │  ├─ claudeCodePermissionAnswerButtons.ts  Deny / Allow: a short pause, one answer, Allow only once all was seen
+│  │  │  ├─ claudeCodePermissionAnswerButtons.ts  Deny / Always allow / Allow: a short pause, one answer, the allowing ones only once all was seen
+│  │  │  ├─ claudeCodeAlwaysAllowScopeLine.ts  "Always allow saves commands starting with npm test · this project"; knows when it's shown whole
 │  │  │  ├─ estimateClaudeCodeCommandRowCount.ts  how many rows a command wraps into (sizes the box)
-│  │  │  ├─ calculateClaudeCodePermissionAlertHeight.ts  the alert's height for the request's rows
+│  │  │  ├─ estimateClaudeCodeAlwaysAllowScopeRowCount.ts  how many rows the Always allow line wraps into, from its measured words
+│  │  │  ├─ calculateClaudeCodePermissionAlertHeight.ts  the alert's height for the request's rows and the Always allow line
 │  │  │  ├─ describeClaudeCodeSessionStatus.ts  "Working" / the tool / "Done" / "Waiting for you" / "Error" / "Cancelled" / "Denied" / "Needs your OK" / "Usage limit", "· 1 subagent"
 │  │  │  ├─ formatUsageLimitResetTime.ts  "1:50", or "Fri 9:00" for a reset on another day
 │  │  │  ├─ claudeCodeProductName.ts     the name both Claude Code headers show
@@ -283,8 +285,9 @@ Crest/
       │  │  ├─ claude_code_activity_source.rs     hook events → Claude Code activity; exists only while switched on
       │  │  ├─ claude_code_status_thread.rs       owns the tracker, the permission queue and the transcript watch; publishes after every change
       │  │  ├─ claude_code_hook_event_intake.rs   one hook event: read it, answer or hold its hook, record it, the transcript look-ups it calls for
-      │  │  ├─ claude_code_permission_queue.rs    permission requests waiting for Allow / Deny, each hook answered once (pure, unit-tested)
-      │  │  ├─ claude_code_permission_answer.rs   the alert's button actions and the hook's allow / deny JSON (unit-tested)
+      │  │  ├─ claude_code_permission_queue.rs    permission requests waiting for an answer, each hook answered once (pure, unit-tested)
+      │  │  ├─ claude_code_permission_answer.rs   the alert's button actions and the hook's allow / always-allow / deny JSON (unit-tested)
+      │  │  ├─ claude_code_always_allow_offer.rs  which of Claude Code's suggested rules Always allow hands back, unchanged, and how to name them (unit-tested)
       │  │  ├─ claude_code_permission_description.rs  what the alert shows: the whole command or MCP call, hidden characters made visible (unit-tested)
       │  │  ├─ claude_code_permission_action_wording.rs  other tools in a few words: "Edit src\main.ts", "Open github.com" (unit-tested)
       │  │  ├─ claude_code_permission_tool_call_listing.rs  an MCP tool's input, one "key: value" line per field (unit-tested)
@@ -457,7 +460,7 @@ Open them from the tray icon (**Settings…**) or by starting Crest again while 
 - **Show the pill on**: the main display, or a specific monitor. If that monitor is unplugged, the pill goes to the main display at once.
 - **Keep the closed pill hidden** (under Display): music and Claude Code no longer keep the pill on screen, so it doesn't sit over a maximized window's tabs. Rest the pointer at the top edge to open it; permission requests still come down, and it hides again once you've answered. Off by default.
 - **Claude Code**: shows what your Claude Code sessions are doing (see [Claude Code](#claude-code)). Off by default. Flipping it (or the next switch) first shows exactly what changes in Claude Code's settings, and writes only once you confirm.
-- **Answer permission requests in the pill**: Allow / Deny right in the pill while Claude Code is on. On by default; off, the pill only shows the status.
+- **Answer permission requests in the pill**: Allow, Always allow and Deny right in the pill while Claude Code is on (see [Always allow](#claude-code)). On by default; off, the pill only shows the status.
 - **Allowed players**: which players the pill shows. A new install shows **every player**; switch that off to show only the list (it starts with YouTube Music), and add any player while it's open (a video in a normal browser tab counts as one player per browser, e.g. "Brave tabs"). With an empty list and the switch off, the pill shows no music.
 
 The **About** card at the bottom shows which Crest is running (version, release or dev build, when it was built, and the file's location).
@@ -484,7 +487,7 @@ Since 0.4.0, off by default. Switched on in the settings, the pill shows what yo
 
 **A session's steps.** Pointing at a session's row lights it and shows a `›`; a click unfolds it (`⌄`) to what its latest turn has done so far: your prompt's first line in quotes on top, then one line per step, newest at the bottom. A step is a tool call, in the same words as the row ("Editing notes.md", "Running cargo test"), or a subagent ("Subagent: Explore"; its own tool calls aren't listed). The running step has a small ring; a finished one gets a green ✓, a failed one a red ✗, and one that never finished because you cancelled or denied, or an error stopped the turn, a dim –. The pill doesn't grow for it: as many lines show as fit (the other rows hide their lines meanwhile), and the mouse wheel scrolls back through the turn's latest 12 steps. Scrolled back, the list stays where you are while new steps come in; at the bottom it follows the newest. A new prompt starts a new list. A second click folds the row again, so does unfolding another one or the pill closing.
 
-**Allow / Deny in the pill.** When Claude Code asks for permission, the pill opens as a wide alert with the project folder, the command (or "Edit src\main.ts", "Open github.com", …; for a connected MCP tool its name and every input field, like `github: create issue` then `title: …`) and **Allow** / **Deny**. Claude Code's own question stays open at the same time, and the first answer wins; the alert goes away when either side answers. Deny stops Claude, like Claude Code's own "No". To make sure you only allow what you've read:
+**Allow / Deny in the pill.** When Claude Code asks for permission, the pill opens as a wide alert with the project folder, the command (or "Edit src\main.ts", "Open github.com", …; for a connected MCP tool its name and every input field, like `github: create issue` then `title: …`) and **Allow** / **Deny** (and **Always allow** when Claude Code offers it, see below). Claude Code's own question stays open at the same time, and the first answer wins; the alert goes away when either side answers. Deny stops Claude, like Claude Code's own "No". To make sure you only allow what you've read:
 
 - the buttons ignore clicks for half a second after the alert appears or the next request moves up (which also flashes once);
 - a command (or an MCP tool's input) longer than 3 rows scrolls, and Allow works only once you've scrolled to its end;
@@ -492,6 +495,8 @@ Since 0.4.0, off by default. Switched on in the settings, the pill shows what yo
 - invisible characters and characters that change the text's direction show as `�`, so what you read is what runs;
 - a web page is named by its real host (`https://github.com@evil.example/` shows as evil.example);
 - a file is named by where it is: from the project folder when it's inside it (`Edit src\main.ts`), else by its full path, with your home folder as `~` (`Edit ~\.claude\settings.json`).
+
+**Always allow.** When Claude Code itself offers to stop asking (the "don't ask again" choice in its own question), the alert gets a third button, Deny · **Always allow** · Allow, and a line above it naming exactly what it saves, e.g. "Always allow saves commands starting with `npm test` · this project". Crest hands Claude Code's own suggestion back unchanged, and Claude Code saves the rule, as if you had picked that choice there: "this project" goes into `.claude\settings.local.json` in the folder the session started in, "this session" lasts until the session ends. Crest keeps no list of its own and never writes that file for this. Read the line before you click: the rule can be wider than the command you see (for `npm run lint`, Claude Code suggests `npm run *`, every `npm run` script). It follows Allow's rules (the half-second pause, only once the whole request was seen), and it only appears when the whole rule fits on two lines: a suggestion with more than 3 rules or a very long one, a cut request, or one Claude Code suggests nothing for gets only Allow and Deny. Edits usually get no Always allow: Claude Code's suggestion for them is to switch to accepting all edits, which Crest doesn't pass on. To see or remove saved rules, use `/permissions` in Claude Code (or edit the file). Your deny rules still win over a saved allow rule.
 
 Claude Code's own deny and ask rules still apply after an Allow from the pill. Claude's questions to you (AskUserQuestion) and plan approval stay in Claude Code: the pill only says the session needs you.
 
