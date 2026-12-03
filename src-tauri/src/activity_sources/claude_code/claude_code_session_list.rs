@@ -5,7 +5,7 @@ use std::cmp::Reverse;
 
 use serde::Serialize;
 
-use crate::activity_sources::claude_code::claude_code_permission_queue::ClaudeCodePermissionAlert;
+use crate::activity_sources::claude_code::claude_code_permission_alert::ClaudeCodePermissionAlert;
 use crate::activity_sources::claude_code::claude_code_turn_steps::ClaudeCodeTurnStep;
 use crate::backend_constants::CLAUDE_CODE_LISTED_SESSION_MAX_COUNT;
 

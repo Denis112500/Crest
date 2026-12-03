@@ -10,6 +10,7 @@ mod claude_code_hook_registration;
 mod claude_code_hooks_change_preview;
 mod claude_code_integration_switch;
 mod claude_code_permission_action_wording;
+mod claude_code_permission_alert;
 mod claude_code_permission_answer;
 mod claude_code_permission_answering_switch;
 mod claude_code_permission_description;

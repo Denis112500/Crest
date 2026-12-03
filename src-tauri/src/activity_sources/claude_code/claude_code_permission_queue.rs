@@ -1,49 +1,26 @@
 //! The permission requests waiting for an answer, oldest first, each holding its waiting hook.
 //! The pill shows the oldest. A request leaves when the pill answers it, when Claude Code's
 //! events show it was answered there, or when it is too old; its hook gets exactly one reply
-//! either way. Pure (the caller passes the time in), so every rule is unit-tested.
+//! either way. Pure (the caller passes the time in), so every rule is unit-tested. What the pill
+//! shows for a request comes from `claude_code_permission_alert.rs`.
 
 use std::time::{Duration, Instant};
 
-use serde::Serialize;
 use serde_json::Value;
 
-use crate::activity_sources::claude_code::claude_code_always_allow_offer::{find_always_allow_offer, ClaudeCodeAlwaysAllowOffer};
+use crate::activity_sources::claude_code::claude_code_always_allow_offer::ClaudeCodeAlwaysAllowOffer;
 use crate::activity_sources::claude_code::claude_code_hook_event::*;
-use crate::activity_sources::claude_code::claude_code_permission_description::{
-    describe_permission_request, ClaudeCodePermissionDescription,
+use crate::activity_sources::claude_code::claude_code_permission_alert::{
+    is_answered_only_in_claude_code, ClaudeCodePermissionAlert, ShownPermissionRequest,
 };
-use crate::activity_sources::claude_code::claude_code_permission_file_path::PermissionRequestFolders;
-use crate::activity_sources::claude_code::last_path_part::find_last_path_part;
 use crate::claude_code_hook_channel::{PendingHookReply, NO_HOOK_DECISION};
-
-/// Claude Code sends these through the permission hook too, but they are questions for the user:
-/// AskUserQuestion's choices and ExitPlanMode's plan can't be shown in the pill, and Allow would
-/// answer them unseen (AskUserQuestion verified by testing, 2026-10-12; ExitPlanMode by analogy).
-const TOOLS_ANSWERED_ONLY_IN_CLAUDE_CODE: [&str; 2] = ["AskUserQuestion", "ExitPlanMode"];
-
-/// The request the pill shows (mirrored in `claudeCodeStatusTypes.ts`).
-#[derive(Clone, Debug, PartialEq, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct ClaudeCodePermissionAlert {
-    /// Sent back with the click, so it can only answer this request.
-    pub request_id: u64,
-    pub project_folder_name: String,
-    pub request_description: ClaudeCodePermissionDescription,
-    /// Requests behind this one, from any session ("+1 waiting").
-    pub other_waiting_request_count: usize,
-    /// What "Always allow" would save; `None` hides the button.
-    pub always_allow_offer: Option<ClaudeCodeAlwaysAllowOffer>,
-}
 
 struct PendingPermissionRequest {
     request_id: u64,
     session_id: String,
-    project_folder_name: String,
     tool_name: Option<String>,
     tool_input: Option<Value>,
-    request_description: ClaudeCodePermissionDescription,
-    always_allow_offer: Option<ClaudeCodeAlwaysAllowOffer>,
+    shown_request: ShownPermissionRequest,
     arrival_time: Instant,
     hook_reply: Box<dyn PendingHookReply>,
 }
@@ -63,29 +40,18 @@ impl ClaudeCodePermissionQueue {
 
     /// A question rather than a permission is left to Claude Code: its hook ends at once.
     pub fn add_request(&mut self, hook_event: &ClaudeCodeHookEvent, hook_reply: Box<dyn PendingHookReply>, arrival_time: Instant) {
-        let tool_name = hook_event.tool_name.as_deref().unwrap_or_default();
-        if TOOLS_ANSWERED_ONLY_IN_CLAUDE_CODE.contains(&tool_name) {
+        if is_answered_only_in_claude_code(hook_event.tool_name.as_deref()) {
             hook_reply.send_reply(NO_HOOK_DECISION);
             return;
         }
         let request_id = self.next_request_id;
         self.next_request_id += 1;
-        let request_description = describe_permission_request(
-            tool_name,
-            hook_event.tool_input.as_ref(),
-            &PermissionRequestFolders {
-                project_folder: hook_event.session_project_folder(),
-                home_folder: self.home_folder.as_deref(),
-            },
-        );
         self.pending_requests.push(PendingPermissionRequest {
             request_id,
             session_id: hook_event.session_id.clone(),
-            project_folder_name: hook_event.session_project_folder().and_then(find_last_path_part).unwrap_or_default().to_string(),
             tool_name: hook_event.tool_name.clone(),
             tool_input: hook_event.tool_input.clone(),
-            always_allow_offer: find_offer_for_whole_request(hook_event, &request_description),
-            request_description,
+            shown_request: ShownPermissionRequest::from_hook_event(hook_event, self.home_folder.as_deref()),
             arrival_time,
             hook_reply,
         });
@@ -94,7 +60,7 @@ impl ClaudeCodePermissionQueue {
     /// What "Always allow" saves for this request, while it waits.
     pub fn always_allow_offer_of_request(&self, request_id: u64) -> Option<&ClaudeCodeAlwaysAllowOffer> {
         let waiting_request = self.pending_requests.iter().find(|pending| pending.request_id == request_id)?;
-        waiting_request.always_allow_offer.as_ref()
+        waiting_request.shown_request.always_allow_offer()
     }
 
     /// The pill answered. Returns the request's session, or `None` when the request already left
@@ -144,13 +110,7 @@ impl ClaudeCodePermissionQueue {
 
     pub fn describe_alert(&self) -> Option<ClaudeCodePermissionAlert> {
         let oldest_request = self.pending_requests.first()?;
-        Some(ClaudeCodePermissionAlert {
-            request_id: oldest_request.request_id,
-            project_folder_name: oldest_request.project_folder_name.clone(),
-            request_description: oldest_request.request_description.clone(),
-            other_waiting_request_count: self.pending_requests.len() - 1,
-            always_allow_offer: oldest_request.always_allow_offer.clone(),
-        })
+        Some(oldest_request.shown_request.to_alert(oldest_request.request_id, self.pending_requests.len() - 1))
     }
 
     pub fn waiting_request_count(&self) -> usize {
@@ -183,20 +143,6 @@ impl ClaudeCodePermissionQueue {
     }
 }
 
-/// A request the pill can't show in full can only be denied there, so it gets no offer either.
-fn find_offer_for_whole_request(
-    hook_event: &ClaudeCodeHookEvent,
-    request_description: &ClaudeCodePermissionDescription,
-) -> Option<ClaudeCodeAlwaysAllowOffer> {
-    let is_request_cut = match request_description {
-        ClaudeCodePermissionDescription::Command { is_command_cut, .. } => *is_command_cut,
-        ClaudeCodePermissionDescription::ToolCall { is_call_cut, .. } => *is_call_cut,
-        ClaudeCodePermissionDescription::Action { .. } => false,
-    };
-    let shown_command = hook_event.tool_input.as_ref().and_then(|input| input.get("command")).and_then(Value::as_str);
-    (!is_request_cut).then(|| find_always_allow_offer(hook_event.permission_suggestions.as_ref(), shown_command)).flatten()
-}
-
 /// Answered elsewhere or too old: the hook ends with nothing to say. A hook Claude Code already
 /// closed (after a deny there) just doesn't receive it.
 fn release_request(released_request: PendingPermissionRequest) {
@@ -210,6 +156,8 @@ mod tests {
     use serde_json::json;
 
     use super::*;
+    use crate::activity_sources::claude_code::claude_code_permission_alert::TOOLS_ANSWERED_ONLY_IN_CLAUDE_CODE;
+    use crate::activity_sources::claude_code::claude_code_permission_description::ClaudeCodePermissionDescription;
     use crate::backend_constants::CLAUDE_CODE_PERMISSION_COMMAND_MAX_CHARACTERS;
 
     type SentReplies = Arc<Mutex<Vec<(String, String)>>>;

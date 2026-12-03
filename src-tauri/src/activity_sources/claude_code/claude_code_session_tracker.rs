@@ -10,7 +10,7 @@ use std::time::{Duration, Instant};
 use crate::activity_core::{ActivityPresence, ActivityUpdate};
 use crate::activity_sources::claude_code::claude_code_hook_event::*;
 use crate::activity_sources::claude_code::claude_code_permission_answer::ClaudeCodePermissionAnswer;
-use crate::activity_sources::claude_code::claude_code_permission_queue::ClaudeCodePermissionAlert;
+use crate::activity_sources::claude_code::claude_code_permission_alert::ClaudeCodePermissionAlert;
 use crate::activity_sources::claude_code::claude_code_session_list::{
     list_claude_code_sessions, ClaudeCodeSessionStatus, ListableClaudeCodeSession,
 };
