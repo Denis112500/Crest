@@ -286,6 +286,7 @@ Crest/
       │  │  ├─ claude_code_status_thread.rs       owns the tracker, the permission queue and the transcript watch; publishes after every change
       │  │  ├─ claude_code_hook_event_intake.rs   one hook event: read it, answer or hold its hook, record it, the transcript look-ups it calls for
       │  │  ├─ claude_code_permission_queue.rs    permission requests waiting for an answer, each hook answered once (pure, unit-tested)
+      │  │  ├─ claude_code_permission_alert.rs    what the pill shows for a request (folder, description, Always allow offer); questions stay in Claude Code
       │  │  ├─ claude_code_permission_answer.rs   the alert's button actions and the hook's allow / always-allow / deny JSON (unit-tested)
       │  │  ├─ claude_code_always_allow_offer.rs  which of Claude Code's suggested rules Always allow hands back, unchanged, and how to name them (unit-tested)
       │  │  ├─ claude_code_permission_description.rs  what the alert shows: the whole command or MCP call, hidden characters made visible (unit-tested)
